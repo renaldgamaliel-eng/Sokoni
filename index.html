@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="sw"><head><meta charset="utf-8"><title>Sokoni Online</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<style>
+:root{--bg:#f6faf4;--cd:#fff;--tx:#1b2b1b;--mu:#5f705f;--pr:#1b5e20;--bd:#d6e3d3;--wn:#b71c1c}
+@media(prefers-color-scheme:dark){:root{--bg:#121a12;--cd:#1c261c;--tx:#e8f0e6;--mu:#9bb09a;--pr:#66bb6a;--bd:#2f3f2f;--wn:#ef9a9a}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--tx);font:16px/1.45 system-ui,Arial,sans-serif}
+header{padding:16px;background:#1b5e20;color:#fff}h1{margin:0;font-size:22px}header p{margin:2px 0 0;font-size:14px;opacity:.9}
+main{max-width:720px;margin:auto;padding:8px 16px 110px}
+button,input,select{font:inherit;color:var(--tx)}
+button{border:1px solid var(--pr);background:var(--cd);padding:10px 14px;border-radius:10px;cursor:pointer}
+.p{background:var(--pr);color:var(--bg)}.sm{padding:4px 12px;font-size:18px}
+input,select{width:100%;padding:10px;border:1px solid var(--bd);border-radius:10px;background:var(--cd);margin:4px 0 10px}
+.c{background:var(--cd);border:1px solid var(--bd);border-radius:14px;padding:12px;margin:10px 0}
+.r{display:flex;align-items:center;justify-content:space-between;gap:10px}.mu{color:var(--mu);font-size:14px}
+.pr{font-weight:700;color:var(--pr)}.g{display:grid;grid-template-columns:1fr 1fr;gap:8px}.wn{color:var(--wn)}
+.bar{position:fixed;left:0;right:0;bottom:0;background:var(--cd);border-top:1px solid var(--bd);padding:10px 16px;display:flex;justify-content:space-between;align-items:center}
+</style></head><body>
+<header><h1>🥬 Sokoni Online</h1><p>Mboga mbichi kutoka kwa wakulima hadi mlangoni kwako</p></header>
+<main id="app"></main>
+<script>
+// ====== WEKA MIPANGILIO YAKO HAPA (Supabase > Project Settings > API) ======
+const SUPABASE_URL="https://tfnupdwpldrtjfiretpt.supabase.co";
+const SUPABASE_KEY="sb_publishable_VKaOBkuVNsi2pkCTlGbLAw_LatU4asa";
+const WHATSAPP="255622340172"; // namba yako ya WhatsApp, bila +
+// ============================================================================
+const sb=supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
+const T=n=>Number(n||0).toLocaleString("en-US"),$=i=>document.getElementById(i);
+const el=(t,a={},...k)=>{const e=document.createElement(t);for(const[x,v]of Object.entries(a)){if(x==="on")for(const[ev,f]of Object.entries(v))e.addEventListener(ev,f);else e.setAttribute(x,v)}k.flat().forEach(c=>e.append(c instanceof Node?c:document.createTextNode(c??"")));return e};
+let products=[],cart={},note="",costs={},orders=[];
+const ST=["Mpya","Imekusanywa","Imepelekwa","Imelipwa","Imeghairiwa"];
+const route=()=>location.hash==="#admin"?admin():shop();
+window.addEventListener("hashchange",route);route();
+
+async function shop(){
+  const app=$("app");app.textContent="Inapakia...";
+  document.querySelector(".bar")?.remove();
+  const{data,error}=await sb.from("products").select("*").eq("avail",true).order("name");
+  if(error){app.textContent="Imeshindwa kupakia bidhaa. Angalia mipangilio ya Supabase.";return}
+  products=data;draw();
+}
+function draw(){
+  const app=$("app");app.textContent="";if(note)app.append(el("div",{class:"c pr"},note));
+  if(!products.length)app.append(el("div",{class:"c mu"},"Hakuna bidhaa kwa sasa."));
+  products.forEach(p=>{const q=cart[p.id]||0;
+    app.append(el("div",{class:"c"},el("div",{class:"r"},el("div",{},el("b",{},p.name),el("div",{class:"mu"},[p.farm,p.area].filter(Boolean).join(" · "))),el("div",{class:"pr"},"TZS "+T(p.price)+" / "+p.unit)),
+    el("div",{class:"r",style:"margin-top:10px"},el("span",{class:"mu"},q?"Jumla: TZS "+T(q*p.price):"Chagua kiasi"),
+    el("div",{class:"r"},el("button",{class:"sm",on:{click:()=>{cart[p.id]=Math.max(0,q-1);draw()}}},"−"),el("b",{style:"margin:0 10px"},q),el("button",{class:"sm",on:{click:()=>{cart[p.id]=q+1;draw()}}},"+")))))});
+  const it=products.filter(p=>cart[p.id]),tot=it.reduce((s,p)=>s+cart[p.id]*p.price,0);if(!it.length)return;
+  const f=el("div",{class:"c"},el("b",{},"Taarifa zako"),
+    el("input",{id:"n",placeholder:"Jina"}),el("input",{id:"ph",type:"tel",placeholder:"Simu"}),
+    el("div",{class:"g"},el("input",{id:"ar",placeholder:"Eneo la kuletewa"}),
+    el("select",{id:"dy"},["Jumatatu","Jumanne","Jumatano","Alhamisi","Ijumaa","Jumamosi"].map(d=>el("option",{},d)))),
+    el("div",{id:"m",class:"mu"}),
+    el("div",{class:"g"},el("button",{class:"p",on:{click:()=>send(it,tot)}},"Tuma Oda"),el("button",{on:{click:()=>wa(it,tot)}},"WhatsApp")));
+  app.append(f);
+  document.body.append(el("div",{class:"bar"},el("div",{},el("div",{class:"mu"},it.length+" bidhaa"),el("b",{},"TZS "+T(tot))),el("button",{class:"p",on:{click:()=>f.scrollIntoView({behavior:"smooth"})}},"Endelea")));
+}
+const info=()=>({name:$("n").value.trim(),phone:$("ph").value.trim(),area:$("ar").value.trim(),day:$("dy").value});
+const msg=t=>{$("m").textContent=t;$("m").className="wn"};
+const items=it=>it.map(p=>({id:p.id,name:p.name,qty:cart[p.id],price:p.price}));
+function wa(it,tot){const c=info();if(!c.name||!c.phone||!c.area)return msg("Jaza jina, simu na eneo.");
+  const t="Oda ya Sokoni Online\n"+it.map(p=>"- "+p.name+" x"+cart[p.id]+" = TZS "+T(cart[p.id]*p.price)).join("\n")+"\nJumla: TZS "+T(tot)+"\nJina: "+c.name+"\nSimu: "+c.phone+"\nEneo: "+c.area+"\nSiku: "+c.day;
+  window.open("https://wa.me/"+WHATSAPP+"?text="+encodeURIComponent(t),"_blank")}
+async function send(it,tot){const c=info();if(!c.name||!c.phone||!c.area)return msg("Jaza jina, simu na eneo.");
+  const{error}=await sb.from("orders").insert({...c,items:items(it),total:tot});
+  if(error)return msg("Imeshindwa kutuma. Jaribu WhatsApp.");
+  cart={};note="Asante! Oda yako imepokelewa. Tutakupigia kuthibitisha.";draw();window.scrollTo(0,0);note=""}
+
+async function admin(){
+  document.querySelector(".bar")?.remove();const app=$("app");app.textContent="";
+  const{data:{session}}=await sb.auth.getSession();
+  if(!session){app.append(el("div",{class:"c"},el("b",{},"Ingia (Msimamizi)"),el("input",{id:"em",type:"email",placeholder:"Barua pepe"}),el("input",{id:"pw",type:"password",placeholder:"Nenosiri"}),el("div",{id:"m",class:"wn"}),
+    el("button",{class:"p",on:{click:async()=>{const{error}=await sb.auth.signInWithPassword({email:$("em").value,password:$("pw").value});error?msg("Barua pepe au nenosiri si sahihi."):admin()}}},"Ingia")));return}
+  const[a,b,c]=await Promise.all([sb.from("products").select("*").order("name"),sb.from("product_costs").select("*"),sb.from("orders").select("*").order("created_at",{ascending:false})]);
+  products=a.data||[];costs={};(b.data||[]).forEach(x=>costs[x.product_id]=x.cost);orders=c.data||[];
+  const live=orders.filter(o=>o.status!=="Imeghairiwa");
+  const pf=o=>o.items.reduce((s,i)=>s+i.qty*(i.price-(costs[i.id]??i.price)),0);
+  app.append(el("div",{class:"c g"},el("div",{},el("div",{class:"mu"},"Mauzo"),el("b",{},"TZS "+T(live.reduce((s,o)=>s+Number(o.total),0)))),el("div",{},el("div",{class:"mu"},"Faida ghafi"),el("b",{class:"pr"},"TZS "+T(live.reduce((s,o)=>s+pf(o),0))))));
+  app.append(el("div",{class:"c"},el("b",{},"Ongeza bidhaa"),el("input",{id:"pn",placeholder:"Mboga"}),el("input",{id:"pf",placeholder:"Mkulima"}),el("input",{id:"pa",placeholder:"Eneo"}),
+    el("select",{id:"pu"},["Fungu","Kg","Gunia"].map(u=>el("option",{},u))),
+    el("div",{class:"g"},el("input",{id:"pc",type:"number",placeholder:"Bei ya mkulima"}),el("input",{id:"pp",type:"number",placeholder:"Bei ya kuuza"})),
+    el("button",{class:"p",on:{click:async()=>{if(!$("pn").value||!$("pp").value)return;
+      const{data}=await sb.from("products").insert({name:$("pn").value.trim(),farm:$("pf").value.trim(),area:$("pa").value.trim(),unit:$("pu").value,price:+$("pp").value}).select().single();
+      if(data)await sb.from("product_costs").insert({product_id:data.id,cost:+$("pc").value||0});admin()}}},"Hifadhi")));
+  app.append(el("h3",{},"Oda ("+orders.length+")"));
+  orders.forEach(o=>app.append(el("div",{class:"c"},el("div",{class:"r"},el("b",{},o.name),el("span",{class:"mu"},o.day)),el("div",{class:"mu"},o.phone+" · "+o.area),
+    el("div",{},o.items.map(i=>i.name+" x"+i.qty).join(", ")),
+    el("div",{class:"r"},el("span",{class:"pr"},"TZS "+T(o.total)),el("select",{style:"width:auto;margin:0",on:{change:async e=>{await sb.from("orders").update({status:e.target.value}).eq("id",o.id)}}},ST.map(s=>{const x=el("option",{},s);if(s===o.status)x.selected=true;return x}))))));
+  app.append(el("h3",{},"Bidhaa ("+products.length+")"));
+  products.forEach(p=>app.append(el("div",{class:"c r"},el("div",{},el("b",{},p.name),el("div",{class:"mu"},"Mkulima "+T(costs[p.id])+" → Kuuza "+T(p.price))),
+    el("div",{},el("button",{on:{click:async()=>{await sb.from("products").update({avail:!p.avail}).eq("id",p.id);admin()}}},p.avail?"Ficha":"Rudisha"),
+    el("button",{style:"margin-left:6px",on:{click:async()=>{await sb.from("products").delete().eq("id",p.id);admin()}}},"Futa")))));
+  app.append(el("button",{on:{click:async()=>{await sb.auth.signOut();admin()}}},"Toka"));
+}
+</script></body></html>
